@@ -21,7 +21,8 @@ class ProfileSetupScreen extends StatefulWidget {
   State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
 }
 
-class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
+class _ProfileSetupScreenState extends State<ProfileSetupScreen>
+    with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final SupabaseService _supabaseService = SupabaseService();
   final AuthService _authService = AuthService();
@@ -38,9 +39,30 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   File? _profileImage;
   bool _isLoading = false;
 
+  late AnimationController _animationController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
+
   @override
   void initState() {
     super.initState();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 800),
+      vsync: this,
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeIn,
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.1),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeOut,
+    ));
+    _animationController.forward();
+
     _nameController = TextEditingController(text: widget.existingUser?.name ?? '');
     _bioController = TextEditingController(text: widget.existingUser?.bio ?? '');
     _linkedinController = TextEditingController(text: widget.existingUser?.linkedin ?? '');
@@ -56,6 +78,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   @override
   void dispose() {
+    _animationController.dispose();
     _nameController.dispose();
     _bioController.dispose();
     _linkedinController.dispose();
@@ -100,10 +123,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 Navigator.pop(context);
                 _pickImage(ImageSource.camera);
               },
+              borderRadius: BorderRadius.circular(12),
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withOpacity(0.1),
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF6366F1).withOpacity(0.1),
+                      const Color(0xFF8B5CF6).withOpacity(0.1),
+                    ],
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Row(
@@ -147,10 +176,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 Navigator.pop(context);
                 _pickImage(ImageSource.gallery);
               },
+              borderRadius: BorderRadius.circular(12),
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withOpacity(0.1),
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF6366F1).withOpacity(0.1),
+                      const Color(0xFF8B5CF6).withOpacity(0.1),
+                    ],
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Row(
@@ -217,10 +252,18 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: const Text('Select Skills'),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Row(
+                children: [
+                  Icon(Icons.code, color: Color(0xFF6366F1)),
+                  SizedBox(width: 12),
+                  Text('Select Skills'),
+                ],
+              ),
               content: SingleChildScrollView(
                 child: Wrap(
                   spacing: 8,
+                  runSpacing: 8,
                   children: AppConstants.skillsList.map((skill) {
                     final isSelected = tempSelected.contains(skill);
                     return FilterChip(
@@ -236,6 +279,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         });
                       },
                       selectedColor: const Color(0xFF6366F1).withOpacity(0.3),
+                      checkmarkColor: const Color(0xFF6366F1),
+                      labelStyle: TextStyle(
+                        color: isSelected ? const Color(0xFF6366F1) : Colors.grey[700],
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      ),
                     );
                   }).toList(),
                 ),
@@ -252,6 +300,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     });
                     Navigator.pop(context);
                   },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF6366F1),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                   child: const Text('Done'),
                 ),
               ],
@@ -267,7 +322,18 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
     if (_selectedSkills.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select at least one skill')),
+        SnackBar(
+          content: const Row(
+            children: [
+              Icon(Icons.warning, color: Colors.white),
+              SizedBox(width: 12),
+              Text('Please select at least one skill'),
+            ],
+          ),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
       );
       return;
     }
@@ -331,9 +397,17 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
       if (success && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile saved successfully!'),
+          SnackBar(
+            content: const Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.white),
+                SizedBox(width: 12),
+                Text('Profile saved successfully!'),
+              ],
+            ),
             backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         );
 
@@ -349,8 +423,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Row(
+              children: [
+                const Icon(Icons.error, color: Colors.white),
+                const SizedBox(width: 12),
+                Expanded(child: Text('Error: $e')),
+              ],
+            ),
             backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         );
       }
@@ -362,283 +444,555 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.existingUser == null ? 'Setup Profile' : 'Edit Profile'),
-        backgroundColor: const Color(0xFF6366F1),
-        foregroundColor: Colors.white,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Profile Picture
-              Center(
-                child: GestureDetector(
-                  onTap: _showImagePickerOptions,
-                  child: Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.grey[200],
-                      border: Border.all(
-                        color: const Color(0xFF6366F1),
-                        width: 3,
-                      ),
-                    ),
-                    child: ClipOval(
-                      child: _profileImage != null
-                          ? Image.file(_profileImage!, fit: BoxFit.cover)
-                          : widget.existingUser?.profilePic != null
-                          ? Image.network(
-                        widget.existingUser!.profilePic!,
-                        fit: BoxFit.cover,
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return const Center(
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          );
-                        },
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(Icons.add_a_photo, size: 40, color: Colors.grey);
-                        },
-                      )
-                          : const Icon(Icons.add_a_photo, size: 40, color: Colors.grey),
-                    ),
-                  ),
+      backgroundColor: const Color(0xFFF8F9FA),
+      body: Column(
+        children: [
+          // Modern Header
+          FadeTransition(
+            opacity: _fadeAnimation,
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(30),
+                  bottomRight: Radius.circular(30),
                 ),
               ),
-              const SizedBox(height: 8),
-              const Center(
-                child: Text(
-                  'Tap to add photo',
-                  style: TextStyle(color: Colors.grey, fontSize: 12),
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // Name
-              TextFormField(
-                controller: _nameController,
-                decoration: InputDecoration(
-                  labelText: 'Full Name *',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  prefixIcon: const Icon(Icons.person),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Name is required';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Year and Department Row
-              Row(
-                children: [
-                  // Year Dropdown
-                  Expanded(
-                    child: DropdownButtonFormField<int>(
-                      value: _selectedYear,
-                      decoration: InputDecoration(
-                        labelText: 'Year',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        prefixIcon: const Icon(Icons.school),
-                      ),
-                      items: AppConstants.yearsList.map((year) {
-                        return DropdownMenuItem(
-                          value: year,
-                          child: Text('$year${_getOrdinal(year)} Year'),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        setState(() => _selectedYear = value);
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(width: 12),
-
-                  // Department Dropdown
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      value: _selectedDept,
-                      decoration: InputDecoration(
-                        labelText: 'Dept',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        prefixIcon: const Icon(Icons.class_),
-                      ),
-                      items: AppConstants.deptList.map((dept) {
-                        return DropdownMenuItem(
-                          value: dept,
-                          child: Text(dept),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        setState(() => _selectedDept = value);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // Gender Dropdown
-              DropdownButtonFormField<String>(
-                value: _selectedGender,
-                decoration: InputDecoration(
-                  labelText: 'Gender',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  prefixIcon: const Icon(Icons.people),
-                ),
-                items: AppConstants.genderList.map((gender) {
-                  return DropdownMenuItem(
-                    value: gender,
-                    child: Text(gender),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() => _selectedGender = value);
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Bio
-              TextFormField(
-                controller: _bioController,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: 'Bio',
-                  hintText: 'Tell something about yourself...',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  prefixIcon: const Icon(Icons.edit),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Skills Selection
-              InkWell(
-                onTap: _showSkillsDialog,
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Row(
                     children: [
-                      const Icon(Icons.code, color: Colors.grey),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _selectedSkills.isEmpty
-                            ? const Text(
-                          'Select Skills *',
-                          style: TextStyle(color: Colors.grey),
-                        )
-                            : Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _selectedSkills.map((skill) {
-                            return Chip(
-                              label: Text(
-                                skill,
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                              backgroundColor: const Color(0xFF6366F1).withOpacity(0.2),
-                              deleteIcon: const Icon(Icons.close, size: 16),
-                              onDeleted: () {
-                                setState(() {
-                                  _selectedSkills.remove(skill);
-                                });
-                              },
-                            );
-                          }).toList(),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          widget.existingUser == null
+                              ? Icons.person_add_rounded
+                              : Icons.edit_rounded,
+                          color: Colors.white,
+                          size: 32,
                         ),
                       ),
-                      const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                      const SizedBox(width: 16),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.existingUser == null ? 'Setup Profile' : 'Edit Profile',
+                            style: const TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.existingUser == null
+                                ? 'Complete your profile'
+                                : 'Update your information',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
               ),
+            ),
+          ),
 
-              const SizedBox(height: 16),
+          // Form Content
+          Expanded(
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: SlideTransition(
+                position: _slideAnimation,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Profile Picture
+                        Center(
+                          child: GestureDetector(
+                            onTap: _showImagePickerOptions,
+                            child: Stack(
+                              children: [
+                                Container(
+                                  width: 120,
+                                  height: 120,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        const Color(0xFF6366F1).withOpacity(0.2),
+                                        const Color(0xFF8B5CF6).withOpacity(0.2),
+                                      ],
+                                    ),
+                                    border: Border.all(
+                                      color: const Color(0xFF6366F1),
+                                      width: 3,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF6366F1).withOpacity(0.3),
+                                        blurRadius: 20,
+                                        spreadRadius: 5,
+                                      ),
+                                    ],
+                                  ),
+                                  child: ClipOval(
+                                    child: _profileImage != null
+                                        ? Image.file(_profileImage!, fit: BoxFit.cover)
+                                        : widget.existingUser?.profilePic != null
+                                        ? Image.network(
+                                      widget.existingUser!.profilePic!,
+                                      fit: BoxFit.cover,
+                                      loadingBuilder: (context, child, loadingProgress) {
+                                        if (loadingProgress == null) return child;
+                                        return const Center(
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        );
+                                      },
+                                      errorBuilder: (context, error, stackTrace) {
+                                        return const Icon(
+                                          Icons.add_a_photo,
+                                          size: 40,
+                                          color: Color(0xFF6366F1),
+                                        );
+                                      },
+                                    )
+                                        : const Icon(
+                                      Icons.add_a_photo,
+                                      size: 40,
+                                      color: Color(0xFF6366F1),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                                      ),
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF6366F1).withOpacity(0.5),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Icon(
+                                      Icons.camera_alt,
+                                      color: Colors.white,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Center(
+                          child: Text(
+                            'Tap to ${_profileImage != null || widget.existingUser?.profilePic != null ? "change" : "add"} photo',
+                            style: TextStyle(
+                              color: Colors.grey[600],
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
 
-              // LinkedIn
-              TextFormField(
-                controller: _linkedinController,
-                decoration: InputDecoration(
-                  labelText: 'LinkedIn URL',
-                  hintText: 'https://linkedin.com/in/yourprofile',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  prefixIcon: const Icon(Icons.link),
-                ),
-              ),
+                        const SizedBox(height: 32),
 
-              const SizedBox(height: 16),
+                        // Name
+                        _buildSectionLabel('Personal Information', Icons.person_outline),
+                        const SizedBox(height: 12),
+                        _buildTextField(
+                          controller: _nameController,
+                          label: 'Full Name',
+                          hintText: 'Enter your full name',
+                          prefixIcon: Icons.badge_outlined,
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Name is required';
+                            }
+                            return null;
+                          },
+                        ),
 
-              // GitHub
-              TextFormField(
-                controller: _githubController,
-                decoration: InputDecoration(
-                  labelText: 'GitHub URL',
-                  hintText: 'https://github.com/yourusername',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  prefixIcon: const Icon(Icons.code),
-                ),
-              ),
+                        const SizedBox(height: 16),
 
-              const SizedBox(height: 32),
+                        // Year and Department
+                        Row(
+                          children: [
+                            Expanded(
+                              child: DropdownButtonFormField<int>(
+                                value: _selectedYear,
+                                decoration: InputDecoration(
+                                  labelText: 'Year',
+                                  prefixIcon: const Icon(Icons.school_outlined),
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(color: Colors.grey.shade300, width: 2),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(color: Colors.grey.shade300, width: 2),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
+                                  ),
+                                ),
+                                items: AppConstants.yearsList.map((year) {
+                                  return DropdownMenuItem(
+                                    value: year,
+                                    child: Text('$year${_getOrdinal(year)} Year'),
+                                  );
+                                }).toList(),
+                                onChanged: (value) {
+                                  setState(() => _selectedYear = value);
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                value: _selectedDept,
+                                decoration: InputDecoration(
+                                  labelText: 'Department',
+                                  prefixIcon: const Icon(Icons.business_outlined),
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(color: Colors.grey.shade300, width: 2),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(color: Colors.grey.shade300, width: 2),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
+                                  ),
+                                ),
+                                items: AppConstants.deptList.map((dept) {
+                                  return DropdownMenuItem(
+                                    value: dept,
+                                    child: Text(dept),
+                                  );
+                                }).toList(),
+                                onChanged: (value) {
+                                  setState(() => _selectedDept = value);
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
 
-              // Save Button
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _saveProfile,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                        const SizedBox(height: 16),
+
+                        // Gender
+                        DropdownButtonFormField<String>(
+                          value: _selectedGender,
+                          decoration: InputDecoration(
+                            labelText: 'Gender',
+                            prefixIcon: const Icon(Icons.person_outline),
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(color: Colors.grey.shade300, width: 2),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(color: Colors.grey.shade300, width: 2),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
+                            ),
+                          ),
+                          items: AppConstants.genderList.map((gender) {
+                            return DropdownMenuItem(
+                              value: gender,
+                              child: Text(gender),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            setState(() => _selectedGender = value);
+                          },
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Bio
+                        _buildTextField(
+                          controller: _bioController,
+                          label: 'Bio',
+                          hintText: 'Tell something about yourself...',
+                          prefixIcon: Icons.edit_note_rounded,
+                          maxLines: 3,
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Skills
+                        _buildSectionLabel('Skills', Icons.code_rounded),
+                        const SizedBox(height: 12),
+                        InkWell(
+                          onTap: _showSkillsDialog,
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: _selectedSkills.isEmpty
+                                    ? Colors.grey.shade300
+                                    : const Color(0xFF6366F1).withOpacity(0.3),
+                                width: 2,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.05),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF6366F1).withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.code,
+                                    color: Color(0xFF6366F1),
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _selectedSkills.isEmpty
+                                      ? Text(
+                                    'Select your skills *',
+                                    style: TextStyle(color: Colors.grey[400]),
+                                  )
+                                      : Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: _selectedSkills.map((skill) {
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            colors: [
+                                              const Color(0xFF6366F1).withOpacity(0.2),
+                                              const Color(0xFF8B5CF6).withOpacity(0.2),
+                                            ],
+                                          ),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          skill,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF6366F1),
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                                const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Social Links
+                        _buildSectionLabel('Social Links (Optional)', Icons.link_rounded),
+                        const SizedBox(height: 12),
+                        _buildTextField(
+                          controller: _linkedinController,
+                          label: 'LinkedIn URL',
+                          hintText: 'https://linkedin.com/in/yourprofile',
+                          prefixIcon: Icons.work_outline,
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        _buildTextField(
+                          controller: _githubController,
+                          label: 'GitHub URL',
+                          hintText: 'https://github.com/yourusername',
+                          prefixIcon: Icons.code_rounded,
+                        ),
+
+                        const SizedBox(height: 32),
+
+                        // Save Button
+                        SizedBox(
+                          width: double.infinity,
+                          height: 56,
+                          child: ElevatedButton(
+                            onPressed: _isLoading ? null : _saveProfile,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF6366F1),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              elevation: 8,
+                              shadowColor: const Color(0xFF6366F1).withOpacity(0.5),
+                            ),
+                            child: _isLoading
+                                ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 3,
+                              ),
+                            )
+                                : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  widget.existingUser == null
+                                      ? Icons.rocket_launch_rounded
+                                      : Icons.check_circle_rounded,
+                                  size: 24,
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  widget.existingUser == null
+                                      ? 'Create Profile'
+                                      : 'Update Profile',
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 40),
+                      ],
                     ),
                   ),
-                  child: _isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : Text(
-                    widget.existingUser == null ? 'Create Profile' : 'Update Profile',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
                 ),
               ),
-            ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionLabel(String label, IconData icon) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: const Color(0xFF6366F1).withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 16, color: const Color(0xFF6366F1)),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1F2937),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    required String hintText,
+    required IconData prefixIcon,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      maxLines: maxLines,
+      validator: validator,
+      style: const TextStyle(fontSize: 16),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hintText,
+        hintStyle: TextStyle(color: Colors.grey[400]),
+        prefixIcon: Padding(
+          padding: EdgeInsets.only(left: 16, right: 12, top: maxLines > 1 ? 12 : 0),
+          child: Icon(prefixIcon, color: const Color(0xFF6366F1)),
+        ),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: Colors.grey.shade300, width: 2),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: Colors.grey.shade300, width: 2),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Colors.red, width: 2),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       ),
     );
   }

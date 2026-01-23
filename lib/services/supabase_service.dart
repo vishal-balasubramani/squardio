@@ -83,6 +83,7 @@ class SupabaseService {
       return null;
     }
   }
+
   // Get all accepted members (both registered and non-registered)
   Future<List<Map<String, dynamic>>> getTeamAcceptedMembers(String teamId) async {
     try {
@@ -243,6 +244,22 @@ class SupabaseService {
       return [];
     }
   }
+  // Get user's own pending/accepted requests
+  Future<List<Map<String, dynamic>>> getMyRequests(String userId) async {
+    try {
+      final response = await _supabase
+          .from('team_requests')
+          .select('*, teams(team_name, team_logo)')
+          .eq('user_id', userId)
+          .order('created_at', ascending: false);
+
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      print('❌ Error getting my requests: $e');
+      return [];
+    }
+  }
+
 
 // Helper: Get IDs of teams I lead
   Future<List<String>> _getMyLeadTeamIds(String userId) async {
@@ -259,7 +276,6 @@ class SupabaseService {
     }
   }
 
-// Handle team request (accept/reject) and check if team is full
   // Handle team request (accept/reject) and check if team is full
   Future<bool> handleTeamRequest(String requestId, String teamId, String status) async {
     try {
@@ -280,7 +296,7 @@ class SupabaseService {
             .single();
 
         final maxMembers = teamData['max_members'] as int;
-        final lookingFor = teamData['looking_for_members'] as int?;
+        final lookingFor = teamData['looking_for_members'] as int? ?? 0;
 
         // Count current members: 1 (leader) + all accepted requests
         final acceptedResponse = await _supabase
@@ -291,19 +307,35 @@ class SupabaseService {
 
         final currentMembers = 1 + acceptedResponse.length;
 
-        print('📊 Current: $currentMembers / Max: $maxMembers');
+        // Calculate new looking_for_members count
+        final newLookingFor = maxMembers - currentMembers;
 
-        // If team is full, mark as completed and close it
+        print('📊 Current: $currentMembers / Max: $maxMembers');
+        print('🔍 Looking for: $lookingFor → $newLookingFor');
+
+        // Update team status and looking_for_members
         if (currentMembers >= maxMembers) {
+          // Team is full - mark as completed and close it
           await _supabase
               .from('teams')
               .update({
             'status': 'completed',
             'is_open': false,
+            'looking_for_members': 0,
           })
               .eq('id', teamId);
 
           print('✅ Team is now COMPLETED and CLOSED');
+        } else {
+          // Team still has vacancy - just update looking_for_members
+          await _supabase
+              .from('teams')
+              .update({
+            'looking_for_members': newLookingFor,
+          })
+              .eq('id', teamId);
+
+          print('✅ Updated looking_for_members to $newLookingFor');
         }
       }
 
@@ -316,62 +348,9 @@ class SupabaseService {
   }
 
 
-// Send message to team chat
-  Future<bool> sendMessage(String teamId, String userId, String message) async {
-    try {
-      await _supabase.from('messages').insert({
-        'team_id': teamId,
-        'user_id': userId,
-        'message': message,
-      });
 
-      print('✅ Message sent');
-      return true;
-    } catch (e) {
-      print('❌ Error sending message: $e');
-      return false;
-    }
-  }
 
 // Get team messages
-  Future<List<Map<String, dynamic>>> getTeamMessages(String teamId) async {
-    try {
-      final response = await _supabase
-          .from('messages')
-          .select('*, users(*)')
-          .eq('team_id', teamId)
-          .order('created_at', ascending: true);
-
-      return List<Map<String, dynamic>>.from(response);
-    } catch (e) {
-      print('❌ Error getting messages: $e');
-      return [];
-    }
-  }
-
-// Subscribe to real-time messages
-  void subscribeToTeamMessages(String teamId, Function(Map<String, dynamic>) onMessage) {
-    _supabase
-        .from('messages')
-        .stream(primaryKey: ['id'])
-        .eq('team_id', teamId)
-        .order('created_at')
-        .listen((data) {
-      if (data.isNotEmpty) {
-        // Get the user data for the message
-        final lastMessage = data.last;
-        getUserById(lastMessage['user_id']).then((user) {
-          if (user != null) {
-            onMessage({
-              ...lastMessage,
-              'users': user.toJson(),
-            });
-          }
-        });
-      }
-    });
-  }
-
 // Check if user is team member (for chat access)
   Future<bool> isTeamMember(String teamId, String userId) async {
     try {
@@ -647,6 +626,7 @@ class SupabaseService {
   }
 
   // Get teams I've joined (accepted requests)
+  // Get teams I've joined (accepted requests)
   Future<List<TeamModel>> getJoinedTeams(String userId) async {
     try {
       print('🔵 Fetching teams joined by: $userId');
@@ -667,6 +647,8 @@ class SupabaseService {
           .map((r) => r['team_id'] as String)
           .toList();
 
+      print('📋 Team IDs: $teamIds');
+
       // Use the SQL function to get correct member count
       final teamsResponse = await _supabase.rpc('get_teams_with_members').select();
 
@@ -682,6 +664,7 @@ class SupabaseService {
       return [];
     }
   }
+
 
   // Get team members (accepted)
   Future<List<UserModel>> getTeamMembers(String teamId) async {
@@ -701,6 +684,32 @@ class SupabaseService {
     }
   }
 
+  // Get total pending request count for teams I lead
+  Future<int> getMyPendingRequestCount(String userId) async {
+    try {
+      // Get team IDs I lead
+      final myTeams = await _supabase
+          .from('teams')
+          .select('id')
+          .eq('leader_id', userId);
+
+      if (myTeams.isEmpty) return 0;
+
+      final teamIds = (myTeams as List).map((t) => t['id'] as String).toList();
+
+      // Count pending requests for my teams
+      final response = await _supabase
+          .from('team_requests')
+          .select('id')
+          .inFilter('team_id', teamIds)
+          .eq('status', 'pending');
+
+      return response.length;
+    } catch (e) {
+      print('❌ Error getting pending count: $e');
+      return 0;
+    }
+  }
 
   // Get team by ID
   Future<TeamModel?> getTeamById(String teamId) async {
@@ -734,4 +743,167 @@ class SupabaseService {
       return null;
     }
   }
+  // Send message (text or photo)
+  Future<bool> sendMessage(String teamId, String userId, String message, {String? photoUrl, String messageType = 'text'}) async {
+    try {
+      await _supabase.from('messages').insert({
+        'team_id': teamId,
+        'user_id': userId,
+        'message': message,
+        'message_type': messageType,
+        'photo_url': photoUrl,
+      });
+
+      print('✅ Message sent');
+      return true;
+    } catch (e) {
+      print('❌ Error sending message: $e');
+      return false;
+    }
+  }
+
+// Delete message
+  Future<String?> deleteMessage(String messageId) async {
+    try {
+      await _supabase
+          .from('messages')
+          .delete()
+          .eq('id', messageId);
+
+      print('✅ Message deleted: $messageId');
+      return messageId;
+    } catch (e) {
+      print('❌ Error deleting message: $e');
+      return null;
+    }
+  }
+
+// Update message
+  // Update message
+  Future<Map<String, dynamic>?> updateMessage(String messageId, String newMessage) async {
+    try {
+      await _supabase
+          .from('messages')
+          .update({'message': newMessage})
+          .eq('id', messageId);
+
+      print('✅ Message updated');
+
+      // Fetch the updated message with user data
+      final response = await _supabase
+          .from('messages')
+          .select('*, users(*)')
+          .eq('id', messageId)
+          .single();
+
+      return response;
+    } catch (e) {
+      print('❌ Error updating message: $e');
+      return null;
+    }
+  }
+
+
+// Upload chat photo
+  Future<String?> uploadChatPhoto(String teamId, File imageFile) async {
+    try {
+      print('🔵 Uploading chat photo...');
+
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final fileExt = imageFile.path.split('.').last;
+      final fileName = 'chats/$teamId/$timestamp.$fileExt';
+
+      await _supabase.storage
+          .from('profile_pictures')
+          .upload(fileName, imageFile);
+
+      final publicUrl = _supabase.storage
+          .from('profile_pictures')
+          .getPublicUrl(fileName);
+
+      print('✅ Chat photo uploaded');
+      return publicUrl;
+    } catch (e) {
+      print('❌ Error uploading chat photo: $e');
+      return null;
+    }
+  }
+
+// Get team messages
+  Future<List<Map<String, dynamic>>> getTeamMessages(String teamId) async {
+    try {
+      final response = await _supabase
+          .from('messages')
+          .select('*, users(*)')
+          .eq('team_id', teamId)
+          .order('created_at', ascending: true);
+
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      print('❌ Error getting messages: $e');
+      return [];
+    }
+  }
+
+// Subscribe to real-time messages
+  void subscribeToTeamMessages(String teamId, Function(Map<String, dynamic>) onMessage) {
+    _supabase
+        .channel('team_messages_$teamId')
+        .onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'messages',
+      filter: PostgresChangeFilter(
+        type: PostgresChangeFilterType.eq,
+        column: 'team_id',
+        value: teamId,
+      ),
+      callback: (payload) async {
+        print('🔔 Real-time event: ${payload.eventType}');
+
+        try {
+          if (payload.eventType == PostgresChangeEvent.insert) {
+            final messageId = payload.newRecord['id'];
+            final response = await _supabase
+                .from('messages')
+                .select('*, users(*)')
+                .eq('id', messageId)
+                .single();
+
+            onMessage({
+              ...response,
+              'event': 'insert',
+            });
+          } else if (payload.eventType == PostgresChangeEvent.update) {
+            final messageId = payload.newRecord['id'];
+            final response = await _supabase
+                .from('messages')
+                .select('*, users(*)')
+                .eq('id', messageId)
+                .single();
+
+            onMessage({
+              ...response,
+              'event': 'update',
+            });
+          } else if (payload.eventType == PostgresChangeEvent.delete) {
+            onMessage({
+              'id': payload.oldRecord['id'],
+              'event': 'delete',
+            });
+          }
+        } catch (e) {
+          print('❌ Error in real-time callback: $e');
+        }
+      },
+    )
+        .subscribe((status, error) {
+      if (status == 'SUBSCRIBED') {
+        print('✅ Subscribed to team messages');
+      } else if (error != null) {
+        print('❌ Subscription error: $error');
+      }
+    });
+  }
+
 }

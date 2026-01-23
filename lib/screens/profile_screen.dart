@@ -13,17 +13,43 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends State<ProfileScreen>
+    with SingleTickerProviderStateMixin {
   final SupabaseService _supabaseService = SupabaseService();
   final AuthService _authService = AuthService();
 
   UserModel? _user;
   bool _isLoading = true;
 
+  late AnimationController _animationController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
+
   @override
   void initState() {
     super.initState();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 800),
+      vsync: this,
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeIn,
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.1),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeOut,
+    ));
     _loadProfile();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadProfile() async {
@@ -36,6 +62,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _user = user;
         _isLoading = false;
       });
+      _animationController.forward();
     }
   }
 
@@ -52,7 +79,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Logout'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.logout, color: Colors.red),
+            SizedBox(width: 12),
+            Text('Logout'),
+          ],
+        ),
         content: const Text('Are you sure you want to logout?'),
         actions: [
           TextButton(
@@ -61,7 +95,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
             child: const Text('Logout'),
           ),
         ],
@@ -81,260 +121,309 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Profile'),
-        backgroundColor: const Color(0xFF6366F1),
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit),
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => ProfileSetupScreen(
-                    email: _user!.email,
-                    existingUser: _user,
-                  ),
-                ),
-              );
-              _loadProfile();
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: _logout,
-          ),
-        ],
-      ),
+      backgroundColor: const Color(0xFFF8F9FA),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+        child: CircularProgressIndicator(
+          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+        ),
+      )
           : _user == null
           ? const Center(child: Text('Profile not found'))
           : RefreshIndicator(
         onRefresh: _loadProfile,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            children: [
-              // Header Section
-              Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+        child: CustomScrollView(
+          slivers: [
+            // Modern Header with Profile Picture
+            SliverToBoxAdapter(
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.only(
+                      bottomLeft: Radius.circular(30),
+                      bottomRight: Radius.circular(30),
+                    ),
                   ),
-                ),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 24),
-
-                    // Profile Picture
-                    Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white,
-                        border: Border.all(
-                          color: Colors.white,
-                          width: 3,
-                        ),
-                      ),
-                      child: _user!.profilePic != null
-                          ? ClipOval(
-                        child: Image.network(
-                          _user!.profilePic!,
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                          : const Icon(
-                        Icons.person,
-                        size: 50,
-                        color: Color(0xFF6366F1),
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Name
-                    Text(
-                      _user!.name,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    // Email
-                    Text(
-                      _user!.email,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Colors.white70,
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
-
-              // Profile Details
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Year and Department Row
-                    Row(
+                  child: SafeArea(
+                    child: Column(
                       children: [
-                        Expanded(
-                          child: _buildInfoCard(
-                            icon: Icons.school,
-                            label: 'Year',
-                            value: _user!.year != null
-                                ? '${_user!.year}${_getOrdinal(_user!.year!)} Year'
-                                : 'Not set',
+                        // Header Actions
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Profile',
+                                style: TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withOpacity(0.2),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: IconButton(
+                                      onPressed: () async {
+                                        await Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) => ProfileSetupScreen(
+                                              email: _user!.email,
+                                              existingUser: _user,
+                                            ),
+                                          ),
+                                        );
+                                        _loadProfile();
+                                      },
+                                      icon: const Icon(Icons.edit_rounded, color: Colors.white),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withOpacity(0.2),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: IconButton(
+                                      onPressed: _logout,
+                                      icon: const Icon(Icons.logout_rounded, color: Colors.white),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: _buildInfoCard(
-                            icon: Icons.class_,
-                            label: 'Department',
-                            value: _user!.dept ?? 'Not set',
-                          ),
-                        ),
-                      ],
-                    ),
 
-                    const SizedBox(height: 16),
+                        const SizedBox(height: 20),
 
-                    // Gender Row
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildInfoCard(
-                            icon: Icons.person,
-                            label: 'Gender',
-                            value: _user!.gender ?? 'Not set',
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        const Expanded(child: SizedBox()), // Empty space for symmetry
-                      ],
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // Bio Section
-                    if (_user!.bio != null && _user!.bio!.isNotEmpty) ...[
-                      const Text(
-                        'Bio',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.grey[100],
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          _user!.bio!,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey[700],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-
-                    // Skills Section
-                    if (_user!.skillsList.isNotEmpty) ...[
-                      const Text(
-                        'Skills',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _user!.skillsList.map((skill) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
+                        // Profile Picture
+                        Container(
+                          width: 140,
+                          height: 140,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [
+                                Colors.white,
+                                Colors.white.withOpacity(0.9),
+                              ],
                             ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.2),
+                                blurRadius: 20,
+                                spreadRadius: 5,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          padding: const EdgeInsets.all(5),
+                          child: Container(
                             decoration: BoxDecoration(
-                              color: const Color(0xFF6366F1).withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              skill,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: Color(0xFF6366F1),
-                                fontWeight: FontWeight.w500,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFF6366F1).withOpacity(0.3),
+                                width: 3,
                               ),
                             ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
+                            child: ClipOval(
+                              child: _user!.profilePic != null
+                                  ? Image.network(
+                                _user!.profilePic!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return _buildInitialAvatar();
+                                },
+                              )
+                                  : _buildInitialAvatar(),
+                            ),
+                          ),
+                        ),
 
-                    // Social Links
-                    const Text(
-                      'Social Links',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                        const SizedBox(height: 16),
+
+                        // Name
+                        Text(
+                          _user!.name,
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _user!.email,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.white.withOpacity(0.9),
+                          ),
+                        ),
+
+                        const SizedBox(height: 30),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-
-                    if (_user!.linkedin != null && _user!.linkedin!.isNotEmpty)
-                      _buildSocialLink(
-                        icon: Icons.link,
-                        label: 'LinkedIn',
-                        url: _user!.linkedin!,
-                      ),
-
-                    if (_user!.github != null && _user!.github!.isNotEmpty)
-                      _buildSocialLink(
-                        icon: Icons.code,
-                        label: 'GitHub',
-                        url: _user!.github!,
-                      ),
-
-                    if ((_user!.linkedin == null || _user!.linkedin!.isEmpty) &&
-                        (_user!.github == null || _user!.github!.isEmpty))
-                      Text(
-                        'No social links added',
-                        style: TextStyle(color: Colors.grey[600]),
-                      ),
-                  ],
+                  ),
                 ),
               ),
-            ],
+            ),
+
+            // Content
+            SliverToBoxAdapter(
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: SlideTransition(
+                  position: _slideAnimation,
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Year and Department Row
+                        if (_user!.year != null || _user!.dept != null) ...[
+                          Row(
+                            children: [
+                              if (_user!.year != null)
+                                Expanded(
+                                  child: _buildInfoCard(
+                                    icon: Icons.school_outlined,
+                                    label: 'Year',
+                                    value: '${_user!.year}${_getOrdinal(_user!.year!)} Year',
+                                  ),
+                                ),
+                              if (_user!.year != null && _user!.dept != null)
+                                const SizedBox(width: 16),
+                              if (_user!.dept != null)
+                                Expanded(
+                                  child: _buildInfoCard(
+                                    icon: Icons.business_outlined,
+                                    label: 'Department',
+                                    value: _user!.dept!,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+
+                        // Gender Row (half width to match Year/Department)
+                        if (_user!.gender != null) ...[
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildInfoCard(
+                                  icon: Icons.person_outline,
+                                  label: 'Gender',
+                                  value: _user!.gender!,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              const Expanded(child: SizedBox()), // Empty space for symmetry
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+
+                        // Bio Section
+                        if (_user!.bio != null && _user!.bio!.isNotEmpty) ...[
+                          _buildInfoCardLarge(
+                            icon: Icons.info_outline,
+                            label: 'Bio',
+                            content: _user!.bio!,
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+
+                        // Skills Section
+                        if (_user!.skillsList.isNotEmpty) ...[
+                          _buildSkillsCard(),
+                          const SizedBox(height: 16),
+                        ],
+
+                        // Social Links
+                        if ((_user!.linkedin != null && _user!.linkedin!.isNotEmpty) ||
+                            (_user!.github != null && _user!.github!.isNotEmpty)) ...[
+                          _buildSectionLabel('Social Links', Icons.link_rounded),
+                          const SizedBox(height: 12),
+
+                          if (_user!.linkedin != null && _user!.linkedin!.isNotEmpty)
+                            _buildSocialLink(
+                              icon: Icons.work_outline,
+                              label: 'LinkedIn',
+                              url: _user!.linkedin!,
+                            ),
+
+                          if (_user!.github != null && _user!.github!.isNotEmpty)
+                            _buildSocialLink(
+                              icon: Icons.code_rounded,
+                              label: 'GitHub',
+                              url: _user!.github!,
+                            ),
+                        ],
+
+                        const SizedBox(height: 40),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInitialAvatar() {
+    return Container(
+      color: const Color(0xFF6366F1).withOpacity(0.1),
+      child: Center(
+        child: Text(
+          _user!.name[0].toUpperCase(),
+          style: const TextStyle(
+            fontSize: 50,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF6366F1),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildSectionLabel(String label, IconData icon) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: const Color(0xFF6366F1).withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 16, color: const Color(0xFF6366F1)),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1F2937),
+          ),
+        ),
+      ],
     );
   }
 
@@ -344,21 +433,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String value,
   }) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.grey[100],
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 24, color: const Color(0xFF6366F1)),
-          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  const Color(0xFF6366F1).withOpacity(0.2),
+                  const Color(0xFF8B5CF6).withOpacity(0.2),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: const Color(0xFF6366F1), size: 20),
+          ),
+          const SizedBox(height: 12),
           Text(
             label,
             style: TextStyle(
               fontSize: 12,
+              fontWeight: FontWeight.w600,
               color: Colors.grey[600],
+              letterSpacing: 0.5,
             ),
           ),
           const SizedBox(height: 4),
@@ -366,8 +476,154 @@ class _ProfileScreenState extends State<ProfileScreen> {
             value,
             style: const TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1F2937),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoCardLarge({
+    required IconData icon,
+    required String label,
+    required String content,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  const Color(0xFF6366F1).withOpacity(0.2),
+                  const Color(0xFF8B5CF6).withOpacity(0.2),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: const Color(0xFF6366F1), size: 24),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey[600],
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  content,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    color: Color(0xFF1F2937),
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSkillsCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF6366F1).withOpacity(0.2),
+                      const Color(0xFF8B5CF6).withOpacity(0.2),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.code, color: Color(0xFF6366F1), size: 24),
+              ),
+              const SizedBox(width: 16),
+              Text(
+                'SKILLS',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey[600],
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _user!.skillsList.map((skill) {
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF6366F1).withOpacity(0.15),
+                      const Color(0xFF8B5CF6).withOpacity(0.15),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFF6366F1).withOpacity(0.3),
+                    width: 1,
+                  ),
+                ),
+                child: Text(
+                  skill,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF6366F1),
+                  ),
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),
@@ -381,44 +637,83 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        onTap: () => _launchUrl(url),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.grey[100],
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, color: const Color(0xFF6366F1)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      url,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[600],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _launchUrl(url),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: const Color(0xFF6366F1).withOpacity(0.2),
+                width: 2,
               ),
-              const Icon(Icons.open_in_new, size: 18, color: Colors.grey),
-            ],
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        const Color(0xFF6366F1).withOpacity(0.2),
+                        const Color(0xFF8B5CF6).withOpacity(0.2),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: const Color(0xFF6366F1), size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1F2937),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        url,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey[600],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF6366F1).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.open_in_new_rounded,
+                    size: 18,
+                    color: Color(0xFF6366F1),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

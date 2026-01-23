@@ -227,8 +227,180 @@ class SupabaseService {
     }
   }
 
+  // Get all pending requests for teams I lead
+  Future<List<Map<String, dynamic>>> getMyTeamRequests(String userId) async {
+    try {
+      final response = await _supabase
+          .from('team_requests')
+          .select('*, users(*), teams(team_name)')
+          .eq('status', 'pending')
+          .inFilter('team_id', await _getMyLeadTeamIds(userId))
+          .order('created_at', ascending: false);
+
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      print('❌ Error getting team requests: $e');
+      return [];
+    }
+  }
+
+// Helper: Get IDs of teams I lead
+  Future<List<String>> _getMyLeadTeamIds(String userId) async {
+    try {
+      final response = await _supabase
+          .from('teams')
+          .select('id')
+          .eq('leader_id', userId);
+
+      return List<String>.from(response.map((team) => team['id']));
+    } catch (e) {
+      print('❌ Error getting team IDs: $e');
+      return [];
+    }
+  }
+
+// Handle team request (accept/reject) and check if team is full
+  // Handle team request (accept/reject) and check if team is full
+  Future<bool> handleTeamRequest(String requestId, String teamId, String status) async {
+    try {
+      print('🔵 Handling request: $status');
+
+      // Update request status
+      await _supabase
+          .from('team_requests')
+          .update({'status': status})
+          .eq('id', requestId);
+
+      if (status == 'accepted') {
+        // Get team data
+        final teamData = await _supabase
+            .from('teams')
+            .select('max_members, looking_for_members')
+            .eq('id', teamId)
+            .single();
+
+        final maxMembers = teamData['max_members'] as int;
+        final lookingFor = teamData['looking_for_members'] as int?;
+
+        // Count current members: 1 (leader) + all accepted requests
+        final acceptedResponse = await _supabase
+            .from('team_requests')
+            .select('id')
+            .eq('team_id', teamId)
+            .eq('status', 'accepted');
+
+        final currentMembers = 1 + acceptedResponse.length;
+
+        print('📊 Current: $currentMembers / Max: $maxMembers');
+
+        // If team is full, mark as completed and close it
+        if (currentMembers >= maxMembers) {
+          await _supabase
+              .from('teams')
+              .update({
+            'status': 'completed',
+            'is_open': false,
+          })
+              .eq('id', teamId);
+
+          print('✅ Team is now COMPLETED and CLOSED');
+        }
+      }
+
+      print('✅ Request handled successfully');
+      return true;
+    } catch (e) {
+      print('❌ Error handling request: $e');
+      return false;
+    }
+  }
 
 
+// Send message to team chat
+  Future<bool> sendMessage(String teamId, String userId, String message) async {
+    try {
+      await _supabase.from('messages').insert({
+        'team_id': teamId,
+        'user_id': userId,
+        'message': message,
+      });
+
+      print('✅ Message sent');
+      return true;
+    } catch (e) {
+      print('❌ Error sending message: $e');
+      return false;
+    }
+  }
+
+// Get team messages
+  Future<List<Map<String, dynamic>>> getTeamMessages(String teamId) async {
+    try {
+      final response = await _supabase
+          .from('messages')
+          .select('*, users(*)')
+          .eq('team_id', teamId)
+          .order('created_at', ascending: true);
+
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      print('❌ Error getting messages: $e');
+      return [];
+    }
+  }
+
+// Subscribe to real-time messages
+  void subscribeToTeamMessages(String teamId, Function(Map<String, dynamic>) onMessage) {
+    _supabase
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .eq('team_id', teamId)
+        .order('created_at')
+        .listen((data) {
+      if (data.isNotEmpty) {
+        // Get the user data for the message
+        final lastMessage = data.last;
+        getUserById(lastMessage['user_id']).then((user) {
+          if (user != null) {
+            onMessage({
+              ...lastMessage,
+              'users': user.toJson(),
+            });
+          }
+        });
+      }
+    });
+  }
+
+// Check if user is team member (for chat access)
+  Future<bool> isTeamMember(String teamId, String userId) async {
+    try {
+      // Check if user is leader
+      final teamResponse = await _supabase
+          .from('teams')
+          .select('leader_id')
+          .eq('id', teamId)
+          .single();
+
+      if (teamResponse['leader_id'] == userId) {
+        return true;
+      }
+
+      // Check if user is accepted member
+      final requestResponse = await _supabase
+          .from('team_requests')
+          .select('id')
+          .eq('team_id', teamId)
+          .eq('user_id', userId)
+          .eq('status', 'accepted')
+          .maybeSingle();
+
+      return requestResponse != null;
+    } catch (e) {
+      print('❌ Error checking team membership: $e');
+      return false;
+    }
+  }
 
   // Update user profile
   Future<bool> updateUserProfile(String userId, Map<String, dynamic> updates) async {
@@ -321,62 +493,92 @@ class SupabaseService {
   }
 
   // Create team
-  Future<bool> createTeam(TeamModel team) async {
+  // Create a new team with existing members
+  Future<String?> createTeam({
+    required String teamName,
+    required String description,
+    required String leaderId,
+    required String neededSkills,
+    required int maxMembers,
+    required int lookingForMembers,
+    String? teamLogo,
+    List<String>? existingMemberIds, // IDs of existing members
+  }) async {
     try {
-      await _supabase.from('teams').insert(team.toJson());
-      return true;
+      print('🔵 Creating team: $teamName');
+      print('📊 Max: $maxMembers, Looking for: $lookingForMembers');
+      print('👥 Existing members: ${existingMemberIds?.length ?? 0}');
+
+      // Insert team
+      final response = await _supabase.from('teams').insert({
+        'team_name': teamName,
+        'description': description,
+        'leader_id': leaderId,
+        'needed_skills': neededSkills,
+        'max_members': maxMembers,
+        'looking_for_members': lookingForMembers,
+        'team_logo': teamLogo,
+        'is_open': true,
+        'status': 'active',
+      }).select('id').single();
+
+      final teamId = response['id'] as String;
+      print('✅ Team created with ID: $teamId');
+
+      // Add existing members to team_requests table with 'accepted' status
+      if (existingMemberIds != null && existingMemberIds.isNotEmpty) {
+        print('➕ Adding ${existingMemberIds.length} existing members...');
+
+        final memberRequests = existingMemberIds.map((userId) => {
+          'team_id': teamId,
+          'user_id': userId,
+          'status': 'accepted',
+        }).toList();
+
+        await _supabase.from('team_requests').insert(memberRequests);
+        print('✅ Existing members added to team_requests');
+      }
+
+      return teamId;
     } catch (e) {
-      print('Error creating team: $e');
-      return false;
+      print('❌ Error creating team: $e');
+      return null;
     }
   }
 
-  // Send join request with better error handling
-  Future<Map<String, dynamic>> sendJoinRequest(String teamId, String userId) async {
+
+
+  // Send join request to team
+  Future<bool> sendJoinRequest(String teamId, String userId) async {
     try {
-      print('🔵 Sending join request...');
-      print('Team ID: $teamId');
-      print('User ID: $userId');
-
-      // Check if user is authenticated
-      if (_supabase.auth.currentUser == null) {
-        print('❌ User not authenticated');
-        return {'success': false, 'message': 'Please login first'};
-      }
-
-      // Check if request already exists
-      print('🔵 Checking existing requests...');
+      // Check if already sent request
       final existing = await _supabase
           .from('team_requests')
-          .select()
+          .select('id')
           .eq('team_id', teamId)
           .eq('user_id', userId)
           .maybeSingle();
 
       if (existing != null) {
-        print('⚠️ Request already exists: ${existing['status']}');
-        if (existing['status'] == 'pending') {
-          return {'success': false, 'message': 'You already sent a request to this team'};
-        } else if (existing['status'] == 'accepted') {
-          return {'success': false, 'message': 'You are already a member of this team'};
-        }
+        print('⚠️ Request already exists');
+        return false;
       }
 
-      // Insert the request
-      print('🔵 Inserting request...');
+      // Send new request
       await _supabase.from('team_requests').insert({
         'team_id': teamId,
         'user_id': userId,
         'status': 'pending',
       });
 
-      print('✅ Request sent successfully');
-      return {'success': true, 'message': 'Request sent successfully!'};
+      print('✅ Join request sent');
+      return true;
     } catch (e) {
-      print('❌ Error sending request: $e');
-      return {'success': false, 'message': 'Failed to send request. Please try again.'};
+      print('❌ Error sending join request: $e');
+      return false;
     }
   }
+
 
   // Get team requests for a team (with user details)
   Future<List<Map<String, dynamic>>> getTeamRequests(String teamId) async {
@@ -447,21 +649,36 @@ class SupabaseService {
   // Get teams I've joined (accepted requests)
   Future<List<TeamModel>> getJoinedTeams(String userId) async {
     try {
-      final response = await _supabase
+      print('🔵 Fetching teams joined by: $userId');
+
+      // Get team IDs where user has accepted request
+      final requestsResponse = await _supabase
           .from('team_requests')
-          .select('teams!inner(*)')
+          .select('team_id')
           .eq('user_id', userId)
           .eq('status', 'accepted');
 
-      return (response as List).map((item) {
-        final teamData = item['teams'];
-        if (!teamData.containsKey('current_members')) {
-          teamData['current_members'] = 1;
-        }
-        return TeamModel.fromJson(teamData);
-      }).toList();
+      if (requestsResponse.isEmpty) {
+        print('✅ Not joined any teams');
+        return [];
+      }
+
+      final teamIds = (requestsResponse as List)
+          .map((r) => r['team_id'] as String)
+          .toList();
+
+      // Use the SQL function to get correct member count
+      final teamsResponse = await _supabase.rpc('get_teams_with_members').select();
+
+      final teams = (teamsResponse as List)
+          .where((team) => teamIds.contains(team['id']))
+          .map((team) => TeamModel.fromJson(team))
+          .toList();
+
+      print('✅ Joined ${teams.length} teams');
+      return teams;
     } catch (e) {
-      print('Error fetching joined teams: $e');
+      print('❌ Error fetching joined teams: $e');
       return [];
     }
   }
@@ -483,6 +700,7 @@ class SupabaseService {
       return [];
     }
   }
+
 
   // Get team by ID
   Future<TeamModel?> getTeamById(String teamId) async {

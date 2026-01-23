@@ -137,15 +137,25 @@ class _TeamCardState extends State<TeamCard> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: widget.team.hasVacancy
+                      color: widget.team.isCompleted
+                          ? Colors.blue.withOpacity(0.2)
+                          : widget.team.hasVacancy
                           ? Colors.green.withOpacity(0.2)
                           : Colors.red.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      widget.team.hasVacancy ? '${widget.team.vacantSpots} spots' : 'Full',
+                      widget.team.isCompleted
+                          ? 'Completed'
+                          : widget.team.hasVacancy
+                          ? '${widget.team.vacantSpots} spots'
+                          : 'Full',
                       style: TextStyle(
-                        color: widget.team.hasVacancy ? Colors.green[700] : Colors.red[700],
+                        color: widget.team.isCompleted
+                            ? Colors.blue[700]
+                            : widget.team.hasVacancy
+                            ? Colors.green[700]
+                            : Colors.red[700],
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -342,6 +352,11 @@ class _TeamCardState extends State<TeamCard> {
           ],
         ),
       );
+    }
+
+    // Don't show join button if team is completed
+    if (widget.team.isCompleted) {
+      return const SizedBox.shrink();
     }
 
     return ElevatedButton(

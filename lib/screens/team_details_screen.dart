@@ -3,6 +3,7 @@ import '../models/team_model.dart';
 import '../models/user_model.dart';
 import '../services/supabase_service.dart';
 import '../services/auth_service.dart';
+import 'team_chat_screen.dart';
 
 class TeamDetailsScreen extends StatefulWidget {
   final TeamModel team;
@@ -58,7 +59,11 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
   }
 
   Future<void> _handleRequest(String requestId, String status) async {
-    final success = await _supabaseService.updateRequestStatus(requestId, status);
+    final success = await _supabaseService.handleTeamRequest(
+      requestId,
+      widget.team.id,
+      status,
+    );
 
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -69,6 +74,17 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
       );
       _loadData();
     }
+  }
+
+  bool _canAccessChat() {
+    final userId = _authService.currentUser?.id;
+    if (userId == null) return false;
+
+    // Leader can access
+    if (userId == widget.team.leaderId) return true;
+
+    // Check if user is accepted member
+    return _acceptedMembers.any((member) => member['user_id'] == userId);
   }
 
   @override
@@ -185,6 +201,33 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                             ),
                           ],
 
+                          // Status Badge
+                          if (widget.team.isCompleted) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.check_circle, color: Colors.blue[700], size: 16),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Team Completed',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.blue[700],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+
                           if (widget.team.skillsList.isNotEmpty) ...[
                             const SizedBox(height: 16),
                             const Text(
@@ -278,12 +321,30 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> {
                       return _buildRequestCard(user, request['id']);
                     }),
                   ],
+
+                  const SizedBox(height: 80),
                 ],
               ),
             ),
           ),
         ],
       ),
+      floatingActionButton: _canAccessChat()
+          ? FloatingActionButton.extended(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => TeamChatScreen(team: widget.team),
+            ),
+          );
+        },
+        icon: const Icon(Icons.chat),
+        label: const Text('Team Chat'),
+        backgroundColor: const Color(0xFF6366F1),
+        foregroundColor: Colors.white,
+      )
+          : null,
     );
   }
 

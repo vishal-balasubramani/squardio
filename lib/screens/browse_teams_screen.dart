@@ -3,7 +3,6 @@ import '../models/team_model.dart';
 import '../services/supabase_service.dart';
 import '../services/auth_service.dart';
 import '../widgets/team_card.dart';
-import '../widgets/filter_bottom_sheet.dart';
 
 class BrowseTeamsScreen extends StatefulWidget {
   const BrowseTeamsScreen({super.key});
@@ -15,11 +14,11 @@ class BrowseTeamsScreen extends StatefulWidget {
 class _BrowseTeamsScreenState extends State<BrowseTeamsScreen> {
   final SupabaseService _supabaseService = SupabaseService();
   final AuthService _authService = AuthService();
+  final TextEditingController _searchController = TextEditingController();
 
-  List<TeamModel> _teams = [];
+  List<TeamModel> _allTeams = [];
   List<TeamModel> _filteredTeams = [];
   bool _isLoading = true;
-  String? _selectedSkillFilter;
 
   @override
   void initState() {
@@ -27,155 +26,140 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen> {
     _loadTeams();
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadTeams() async {
     setState(() => _isLoading = true);
 
     final teams = await _supabaseService.getAllTeams();
-    final currentUserId = _authService.currentUser?.id;
+
+    // Filter out completed teams
+    final openTeams = teams.where((team) => team.status != 'completed').toList();
 
     setState(() {
-      _teams = teams;
-      // Don't filter out user's own teams - just show them with "Your Team" badge
-      _filteredTeams = teams;
+      _allTeams = openTeams;
+      _filteredTeams = openTeams;
       _isLoading = false;
     });
   }
 
-
-  void _applyFilter(String? skill) {
+  void _filterTeams(String query) {
     setState(() {
-      _selectedSkillFilter = skill;
-      if (skill == null || skill.isEmpty) {
-        _filteredTeams = _teams;
+      if (query.isEmpty) {
+        _filteredTeams = _allTeams;
       } else {
-        _filteredTeams = _teams.where((team) {
-          return team.neededSkills
-              ?.toLowerCase()
-              .contains(skill.toLowerCase()) ?? false;
+        _filteredTeams = _allTeams.where((team) {
+          final nameLower = team.teamName.toLowerCase();
+          final queryLower = query.toLowerCase();
+          final skillsMatch = team.skillsList.any(
+                (skill) => skill.toLowerCase().contains(queryLower),
+          );
+          return nameLower.contains(queryLower) || skillsMatch;
         }).toList();
       }
     });
   }
 
-  void _showFilterSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => FilterBottomSheet(
-        currentFilter: _selectedSkillFilter,
-        onFilterApplied: _applyFilter,
-      ),
-    );
-  }
-
   Future<void> _sendJoinRequest(TeamModel team) async {
     final userId = _authService.currentUser?.id;
-    if (userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please login first'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
+    if (userId == null) return;
 
-    // Show loading dialog
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const Center(
-        child: CircularProgressIndicator(
-          color: Colors.white,
-        ),
-      ),
-    );
-
-    // Send request
-    final result = await _supabaseService.sendJoinRequest(team.id, userId);
+    final bool success = await _supabaseService.sendJoinRequest(team.id, userId);
 
     if (mounted) {
-      // Close loading dialog
-      Navigator.pop(context);
-
-      // Show result
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(result['message'] ?? 'Unknown error'),
-          backgroundColor: result['success'] ? Colors.green : Colors.red,
-          duration: const Duration(seconds: 3),
+          content: Text(
+            success
+                ? '✅ Join request sent successfully!'
+                : '❌ Failed to send request',
+          ),
+          backgroundColor: success ? Colors.green : Colors.red,
         ),
       );
 
-      // Refresh teams list if successful
-      if (result['success']) {
+      if (success) {
         _loadTeams();
       }
     }
   }
 
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
         title: const Text('Find Teams'),
         backgroundColor: const Color(0xFF6366F1),
         foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: _showFilterSheet,
-          ),
-        ],
+        elevation: 0,
       ),
-      body: RefreshIndicator(
-        onRefresh: _loadTeams,
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : _filteredTeams.isEmpty
-            ? _buildEmptyState()
-            : Column(
-          children: [
-            if (_selectedSkillFilter != null) _buildFilterChip(),
-            Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: _filteredTeams.length,
-                  itemBuilder: (context, index) {
-                    final team = _filteredTeams[index];
-                    return TeamCard(
-                      team: team,
-                      onJoinTap: () async {  // Changed to async
-                        await _sendJoinRequest(team);
-                      },
-                    );
-                  },
+      body: Column(
+        children: [
+          // Search Bar
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilterChip() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          Chip(
-            label: Text('Filter: $_selectedSkillFilter'),
-            deleteIcon: const Icon(Icons.close, size: 18),
-            onDeleted: () => _applyFilter(null),
-            backgroundColor: const Color(0xFF6366F1).withOpacity(0.2),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _filterTeams,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                hintText: 'Search teams or skills...',
+                hintStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
+                prefixIcon: const Icon(Icons.search, color: Colors.white),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                  icon: const Icon(Icons.clear, color: Colors.white),
+                  onPressed: () {
+                    _searchController.clear();
+                    _filterTeams('');
+                  },
+                )
+                    : null,
+                filled: true,
+                fillColor: Colors.white.withOpacity(0.2),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
           ),
-          const Spacer(),
-          Text(
-            '${_filteredTeams.length} team(s)',
-            style: TextStyle(color: Colors.grey[600]),
+
+          // Teams List
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : RefreshIndicator(
+              onRefresh: _loadTeams,
+              child: _filteredTeams.isEmpty
+                  ? _buildEmptyState()
+                  : ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: _filteredTeams.length,
+                itemBuilder: (context, index) {
+                  final team = _filteredTeams[index];
+                  return TeamCard(
+                    team: team,
+                    onJoinTap: () async {
+                      await _sendJoinRequest(team);
+                    },
+                  );
+                },
+              ),
+            ),
           ),
         ],
       ),
@@ -187,26 +171,42 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.groups_outlined,
-            size: 80,
-            color: Colors.grey[300],
+          Container(
+            width: 100,
+            height: 100,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [
+                  const Color(0xFF6366F1).withOpacity(0.1),
+                  const Color(0xFF8B5CF6).withOpacity(0.1),
+                ],
+              ),
+            ),
+            child: const Icon(
+              Icons.search_off,
+              size: 50,
+              color: Color(0xFF6366F1),
+            ),
           ),
-          const SizedBox(height: 16),
-          Text(
-            'No teams found',
+          const SizedBox(height: 24),
+          const Text(
+            'No Teams Found',
             style: TextStyle(
-              fontSize: 18,
-              color: Colors.grey[600],
-              fontWeight: FontWeight.w500,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1F2937),
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            _selectedSkillFilter != null
-                ? 'Try adjusting your filters'
-                : 'Be the first to create a team!',
-            style: TextStyle(color: Colors.grey[500]),
+            _searchController.text.isNotEmpty
+                ? 'Try a different search term'
+                : 'No teams available at the moment',
+            style: TextStyle(
+              fontSize: 15,
+              color: Colors.grey[600],
+            ),
           ),
         ],
       ),

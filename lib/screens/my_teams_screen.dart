@@ -33,6 +33,14 @@ class _MyTeamsScreenState extends State<MyTeamsScreen> {
       final leadTeams = await _supabaseService.getMyLeadTeams(userId);
       final joined = await _supabaseService.getJoinedTeams(userId);
 
+      // DEBUG: Print team data
+      for (var team in leadTeams) {
+        print('🔍 Team: ${team.teamName}');
+        print('   Current: ${team.currentMembers}');
+        print('   Max: ${team.maxMembers}');
+        print('   Looking for: ${team.lookingForMembers}');
+      }
+
       setState(() {
         _myLeadTeams = leadTeams;
         _joinedTeams = joined;
@@ -42,6 +50,7 @@ class _MyTeamsScreenState extends State<MyTeamsScreen> {
       setState(() => _isLoading = false);
     }
   }
+
 
   @override
   Widget build(BuildContext context) {

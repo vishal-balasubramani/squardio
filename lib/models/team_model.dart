@@ -8,6 +8,7 @@ class TeamModel {
   final int? lookingForMembers;
   final String? teamLogo;
   final bool isOpen;
+  final String status; // Added
   final DateTime createdAt;
   final int currentMembers;
 
@@ -21,6 +22,7 @@ class TeamModel {
     this.lookingForMembers,
     this.teamLogo,
     this.isOpen = true,
+    this.status = 'open', // Added
     required this.createdAt,
     this.currentMembers = 1,
   });
@@ -36,6 +38,7 @@ class TeamModel {
       lookingForMembers: json['looking_for_members'],
       teamLogo: json['team_logo'],
       isOpen: json['is_open'] ?? true,
+      status: json['status'] ?? 'open', // Added
       createdAt: DateTime.parse(json['created_at']),
       currentMembers: json['current_members'] ?? 1,
     );
@@ -51,6 +54,7 @@ class TeamModel {
       'looking_for_members': lookingForMembers,
       'team_logo': teamLogo,
       'is_open': isOpen,
+      'status': status, // Added
     };
   }
 
@@ -59,7 +63,9 @@ class TeamModel {
     return neededSkills!.split(',').map((s) => s.trim()).toList();
   }
 
-  bool get hasVacancy => currentMembers < maxMembers;
+  bool get hasVacancy => currentMembers < maxMembers && isOpen;
 
   int get vacantSpots => maxMembers - currentMembers;
+
+  bool get isCompleted => status == 'completed'; // Added
 }

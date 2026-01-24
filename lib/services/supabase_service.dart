@@ -802,7 +802,55 @@ class SupabaseService {
       return null;
     }
   }
+  // Add this method to your SupabaseService class
 
+  Future<bool> deleteTeam(String teamId, String leaderId) async {
+    try {
+      print('🔵 Attempting to delete team: $teamId by leader: $leaderId');
+
+      // Verify the user is the leader
+      final response = await _supabase
+          .from('teams')
+          .select('leader_id')
+          .eq('id', teamId)
+          .single();
+
+      if (response['leader_id'] != leaderId) {
+        throw Exception('Only team leader can delete the team');
+      }
+
+      // Delete the team
+      await _supabase
+          .from('teams')
+          .delete()
+          .eq('id', teamId);
+
+      print('✅ Team deleted successfully');
+      return true;
+    } catch (e) {
+      print('❌ Error deleting team: $e');
+      return false;
+    }
+  }
+
+  Future<void> deleteTeamLogo(String? logoUrl) async {
+    if (logoUrl == null || logoUrl.isEmpty) return;
+
+    try {
+      // Extract file path from URL
+      final uri = Uri.parse(logoUrl);
+      final pathSegments = uri.pathSegments;
+
+      // Get the file path after 'team-logos/'
+      if (pathSegments.length >= 2) {
+        final fileName = pathSegments.last;
+        await _supabase.storage.from('team-logos').remove([fileName]);
+        print('✅ Team logo deleted');
+      }
+    } catch (e) {
+      print('❌ Error deleting team logo: $e');
+    }
+  }
 
 // Upload chat photo
   Future<String?> uploadChatPhoto(String teamId, File imageFile) async {

@@ -199,7 +199,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                           child: Column(
                             children: [
                               const Text(
-                                'Squard.io',
+                                'Squad.io',
                                 style: TextStyle(
                                   fontSize: 48,
                                   fontWeight: FontWeight.bold,

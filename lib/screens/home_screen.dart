@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'browse_teams_screen.dart';
 import 'create_team_screen.dart';
 import 'my_teams_screen.dart';
+import 'notifications_screen.dart';
 import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -24,7 +25,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _currentIndex = widget.initialIndex;
 
     _animationControllers = List.generate(
-      4,
+      5,
           (index) => AnimationController(
         duration: const Duration(milliseconds: 200),
         vsync: this,
@@ -52,10 +53,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     const BrowseTeamsScreen(),
     const MyTeamsScreen(),
     const CreateTeamScreen(),
+    const NotificationsScreen(),
     const ProfileScreen(),
   ];
 
-  void _onDestinationSelected(int index) {
+  void _onItemTapped(int index) {
     if (_currentIndex != index) {
       _animationControllers[_currentIndex].reverse();
       _animationControllers[index].forward();
@@ -96,41 +98,49 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 end: Alignment.bottomCenter,
               ),
             ),
-            child: NavigationBar(
-              selectedIndex: _currentIndex,
-              onDestinationSelected: _onDestinationSelected,
+            child: BottomNavigationBar(
+              currentIndex: _currentIndex,
+              onTap: _onItemTapped,
+              type: BottomNavigationBarType.fixed,
               backgroundColor: Colors.transparent,
               elevation: 0,
-              indicatorColor: const Color(0xFF6366F1).withOpacity(0.15),
-              indicatorShape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+              selectedItemColor: const Color(0xFF6366F1),
+              unselectedItemColor: Colors.grey.shade400,
+              selectedFontSize: 12,
+              unselectedFontSize: 11,
+              selectedLabelStyle: const TextStyle(
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
               ),
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              destinations: [
-                _buildDestination(
+              unselectedLabelStyle: const TextStyle(
+                fontWeight: FontWeight.w500,
+              ),
+              items: [
+                _buildNavItem(
                   icon: Icons.search_rounded,
-                  selectedIcon: Icons.search_rounded,
                   label: 'Find Teams',
                   index: 0,
                 ),
-                _buildDestination(
-                  icon: Icons.groups_outlined,
-                  selectedIcon: Icons.groups_rounded,
+                _buildNavItem(
+                  icon: Icons.groups_rounded,
                   label: 'My Teams',
                   index: 1,
                 ),
-                _buildDestination(
-                  icon: Icons.add_circle_outline_rounded,
-                  selectedIcon: Icons.add_circle_rounded,
+                _buildNavItem(
+                  icon: Icons.add_circle_rounded,
                   label: 'Create',
                   index: 2,
                   isCenter: true,
                 ),
-                _buildDestination(
-                  icon: Icons.person_outline_rounded,
-                  selectedIcon: Icons.person_rounded,
-                  label: 'Profile',
+                _buildNavItem(
+                  icon: Icons.notifications_rounded,
+                  label: 'Notifications',
                   index: 3,
+                ),
+                _buildNavItem(
+                  icon: Icons.person_rounded,
+                  label: 'Profile',
+                  index: 4,
                 ),
               ],
             ),
@@ -140,34 +150,36 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  NavigationDestination _buildDestination({
+  BottomNavigationBarItem _buildNavItem({
     required IconData icon,
-    required IconData selectedIcon,
     required String label,
     required int index,
     bool isCenter = false,
   }) {
     final isSelected = _currentIndex == index;
 
-    return NavigationDestination(
+    return BottomNavigationBarItem(
       icon: AnimatedBuilder(
         animation: _scaleAnimations[index],
         builder: (context, child) {
           return Transform.scale(
             scale: _scaleAnimations[index].value,
             child: Container(
-              padding: EdgeInsets.all(isCenter ? 10 : 6),
+              padding: EdgeInsets.all(isCenter ? 12 : 8),
               decoration: BoxDecoration(
-                gradient: isSelected && isCenter
-                    ? const LinearGradient(
-                  colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                gradient: isSelected
+                    ? LinearGradient(
+                  colors: [
+                    const Color(0xFF6366F1).withOpacity(0.2),
+                    const Color(0xFF8B5CF6).withOpacity(0.2),
+                  ],
                 )
                     : null,
-                borderRadius: BorderRadius.circular(isCenter ? 16 : 12),
+                borderRadius: BorderRadius.circular(isCenter ? 20 : 12),
                 boxShadow: isSelected && isCenter
                     ? [
                   BoxShadow(
-                    color: const Color(0xFF6366F1).withOpacity(0.4),
+                    color: const Color(0xFF6366F1).withOpacity(0.3),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -176,50 +188,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
               child: Icon(
                 icon,
-                size: isCenter ? 26 : 24,
-                color: isSelected && isCenter
-                    ? Colors.white
-                    : isSelected
+                size: isCenter ? 28 : 24,
+                color: isSelected
                     ? const Color(0xFF6366F1)
                     : Colors.grey.shade400,
-              ),
-            ),
-          );
-        },
-      ),
-      selectedIcon: AnimatedBuilder(
-        animation: _scaleAnimations[index],
-        builder: (context, child) {
-          return Transform.scale(
-            scale: _scaleAnimations[index].value,
-            child: Container(
-              padding: EdgeInsets.all(isCenter ? 10 : 6),
-              decoration: BoxDecoration(
-                gradient: isCenter
-                    ? const LinearGradient(
-                  colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                )
-                    : LinearGradient(
-                  colors: [
-                    const Color(0xFF6366F1).withOpacity(0.2),
-                    const Color(0xFF8B5CF6).withOpacity(0.2),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(isCenter ? 16 : 12),
-                boxShadow: isCenter
-                    ? [
-                  BoxShadow(
-                    color: const Color(0xFF6366F1).withOpacity(0.4),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-                    : null,
-              ),
-              child: Icon(
-                selectedIcon,
-                size: isCenter ? 26 : 24,
-                color: isCenter ? Colors.white : const Color(0xFF6366F1),
               ),
             ),
           );

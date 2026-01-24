@@ -703,6 +703,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
   String _formatDate(String dateStr) {
     final date = DateTime.parse(dateStr);
     final now = DateTime.now();
+
     final diff = now.difference(date);
 
     if (diff.inMinutes < 1) return 'just now';

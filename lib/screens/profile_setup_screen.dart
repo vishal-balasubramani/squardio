@@ -5,6 +5,7 @@ import '../models/user_model.dart';
 import '../services/supabase_service.dart';
 import '../services/auth_service.dart';
 import '../utils/constants.dart';
+import 'home_screen.dart';
 import 'onboarding_screen.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
@@ -320,6 +321,25 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
 
+    // Check for profile picture (MANDATORY)
+    if (_profileImage == null && widget.existingUser?.profilePic == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Row(
+            children: [
+              Icon(Icons.warning, color: Colors.white),
+              SizedBox(width: 12),
+              Text('Please add a profile picture'),
+            ],
+          ),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+      return;
+    }
+
     if (_selectedSkills.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -387,35 +407,63 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
 
       bool success;
       if (widget.existingUser == null) {
+        // Creating new profile - go to HomeScreen
         success = await _supabaseService.createUserProfile(user);
+
+        if (success && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Row(
+                children: [
+                  Icon(Icons.check_circle, color: Colors.white),
+                  SizedBox(width: 12),
+                  Text('Profile created successfully!'),
+                ],
+              ),
+              backgroundColor: Colors.green,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          );
+
+          // Navigate to HomeScreen with Find Teams tab
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const HomeScreen(initialIndex: 0),
+            ),
+                (route) => false,
+          );
+        }
       } else {
+        // Updating existing profile - just go back
         success = await _supabaseService.updateUserProfile(
           userId,
           user.toJson(),
         );
+
+        if (success && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Row(
+                children: [
+                  Icon(Icons.check_circle, color: Colors.white),
+                  SizedBox(width: 12),
+                  Text('Profile updated successfully!'),
+                ],
+              ),
+              backgroundColor: Colors.green,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          );
+
+          // Just go back to ProfileScreen (don't change navigation)
+          Navigator.pop(context);
+        }
       }
 
-      if (success && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Row(
-              children: [
-                Icon(Icons.check_circle, color: Colors.white),
-                SizedBox(width: 12),
-                Text('Profile saved successfully!'),
-              ],
-            ),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        );
-
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const OnboardingScreen()),
-        );
-      } else {
+      if (!success) {
         throw Exception('Failed to save profile');
       }
     } catch (e) {
@@ -440,6 +488,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
 
     setState(() => _isLoading = false);
   }
+
 
   @override
   Widget build(BuildContext context) {

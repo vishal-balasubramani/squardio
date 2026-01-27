@@ -12,7 +12,7 @@ class BrowseTeamsScreen extends StatefulWidget {
 }
 
 class _BrowseTeamsScreenState extends State<BrowseTeamsScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   final SupabaseService _supabaseService = SupabaseService();
   final AuthService _authService = AuthService();
   final TextEditingController searchController = TextEditingController();
@@ -20,13 +20,19 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen>
   List<TeamModel> allTeams = [];
   List<TeamModel> filteredTeams = [];
   bool isLoading = true;
+  String? selectedHackathon;
+  List<String> availableHackathons = [];
 
   late AnimationController _headerController;
   late Animation<double> _headerAnimation;
 
   @override
+  bool get wantKeepAlive => true;
+
+  @override
   void initState() {
     super.initState();
+
     loadTeams();
 
     _headerController = AnimationController(
@@ -49,29 +55,76 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen>
 
   Future<void> loadTeams() async {
     setState(() => isLoading = true);
-    final teams = await _supabaseService.getAllTeams();
-    setState(() {
-      allTeams = teams;
-      filteredTeams = teams;
-      isLoading = false;
-    });
+    final userId = _authService.currentUser?.id;
+
+    if (userId != null) {
+      // Get all teams
+      final teams = await _supabaseService.getAllTeams();
+
+      // Get user's lead teams and joined teams
+      final myLeadTeams = await _supabaseService.getMyLeadTeams(userId);
+      final joinedTeams = await _supabaseService.getJoinedTeams(userId);
+
+      // Create set of team IDs to exclude
+      final excludedTeamIds = <String>{};
+      for (final team in myLeadTeams) {
+        excludedTeamIds.add(team.id);
+      }
+      for (final team in joinedTeams) {
+        excludedTeamIds.add(team.id);
+      }
+
+      // Filter out teams where user is involved
+      final availableTeams = teams.where((team) {
+        return !excludedTeamIds.contains(team.id);
+      }).toList();
+
+      // Extract unique hackathon names from available teams
+      final hackathons = availableTeams
+          .map((team) => team.hackathonName)
+          .where((name) => name.isNotEmpty)
+          .toSet()
+          .toList();
+      hackathons.sort();
+
+      setState(() {
+        allTeams = availableTeams;
+        filteredTeams = availableTeams;
+        availableHackathons = hackathons;
+        isLoading = false;
+      });
+    } else {
+      setState(() => isLoading = false);
+    }
   }
+
 
   void filterTeams(String query) {
     setState(() {
-      if (query.isEmpty) {
-        filteredTeams = allTeams;
-      } else {
-        filteredTeams = allTeams.where((team) {
-          final nameLower = team.teamName.toLowerCase();
-          final queryLower = query.toLowerCase();
+      List<TeamModel> results = allTeams;
+
+      // Filter by hackathon if selected (keep case-insensitive for dropdown)
+      if (selectedHackathon != null && selectedHackathon!.isNotEmpty) {
+        results = results.where((team) =>
+        team.hackathonName.toLowerCase() == selectedHackathon!.toLowerCase()
+        ).toList();
+      }
+
+      // Filter by search query (CASE-SENSITIVE)
+      if (query.isNotEmpty) {
+        results = results.where((team) {
           final skillsMatch = team.skillsList
-              .any((skill) => skill.toLowerCase().contains(queryLower));
-          return nameLower.contains(queryLower) || skillsMatch;
+              .any((skill) => skill.contains(query));
+          return team.teamName.contains(query) ||
+              team.hackathonName.contains(query) ||
+              skillsMatch;
         }).toList();
       }
+
+      filteredTeams = results;
     });
   }
+
 
   Future<void> sendJoinRequest(TeamModel team) async {
     final userId = _authService.currentUser?.id;
@@ -100,6 +153,8 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen>
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       body: Column(
@@ -120,12 +175,12 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen>
                 ),
               ),
               child: SafeArea(
+                bottom: false,
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Title
                       const Text(
                         'Find Your Team',
                         style: TextStyle(
@@ -161,7 +216,10 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen>
                         ),
                         child: TextField(
                           controller: searchController,
-                          onChanged: filterTeams,
+                          onChanged: (value) {
+                            filterTeams(value);
+                            setState(() {});
+                          },
                           style: const TextStyle(fontSize: 16),
                           decoration: InputDecoration(
                             hintText: 'Search teams or skills...',
@@ -178,6 +236,7 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen>
                               onPressed: () {
                                 searchController.clear();
                                 filterTeams('');
+                                setState(() {});
                               },
                             )
                                 : null,
@@ -192,6 +251,44 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen>
                           ),
                         ),
                       ),
+
+                      // Hackathon Filter Chips
+                      if (availableHackathons.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _buildFilterChip(
+                                label: 'All Teams',
+                                isSelected: selectedHackathon == null,
+                                onTap: () {
+                                  setState(() {
+                                    selectedHackathon = null;
+                                  });
+                                  filterTeams(searchController.text);
+                                },
+                              ),
+                              const SizedBox(width: 8),
+                              ...availableHackathons.map((hackathon) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: _buildFilterChip(
+                                    label: hackathon,
+                                    isSelected: selectedHackathon == hackathon,
+                                    onTap: () {
+                                      setState(() {
+                                        selectedHackathon = hackathon;
+                                      });
+                                      filterTeams(searchController.text);
+                                    },
+                                  ),
+                                );
+                              }),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -228,6 +325,59 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.white : Colors.white.withOpacity(0.2),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? Colors.white : Colors.white.withOpacity(0.3),
+            width: 2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isSelected)
+              const Padding(
+                padding: EdgeInsets.only(right: 6),
+                child: Icon(
+                  Icons.check_circle,
+                  size: 16,
+                  color: Color(0xFF6366F1),
+                ),
+              )
+            else
+              const Padding(
+                padding: EdgeInsets.only(right: 6),
+                child: Icon(
+                  Icons.emoji_events,
+                  size: 16,
+                  color: Colors.white,
+                ),
+              ),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? const Color(0xFF6366F1) : Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -270,8 +420,8 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen>
               ),
               const SizedBox(height: 12),
               Text(
-                searchController.text.isNotEmpty
-                    ? 'Try a different search term'
+                searchController.text.isNotEmpty || selectedHackathon != null
+                    ? 'Try a different search term or filter'
                     : 'No teams available at the moment',
                 style: TextStyle(
                   fontSize: 16,
@@ -279,6 +429,30 @@ class _BrowseTeamsScreenState extends State<BrowseTeamsScreen>
                 ),
                 textAlign: TextAlign.center,
               ),
+              if (selectedHackathon != null) ...[
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      selectedHackathon = null;
+                    });
+                    filterTeams(searchController.text);
+                  },
+                  icon: const Icon(Icons.clear),
+                  label: const Text('Clear Filter'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF6366F1),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

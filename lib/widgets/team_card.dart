@@ -176,7 +176,7 @@ class _TeamCardState extends State<TeamCard> with SingleTickerProviderStateMixin
 
                         const SizedBox(width: 16),
 
-                        // Team Name & Looking For
+                        // Team Name & Hackathon Name & Looking For
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,6 +190,33 @@ class _TeamCardState extends State<TeamCard> with SingleTickerProviderStateMixin
                                   letterSpacing: 0.3,
                                 ),
                               ),
+                              // Hackathon Name
+                              if (widget.team.hackathonName.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.emoji_events,
+                                        size: 14,
+                                        color: Colors.grey[600],
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          widget.team.hackathonName,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey[600],
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               if (widget.team.lookingForMembers != null &&
                                   widget.team.lookingForMembers! > 0)
                                 Container(

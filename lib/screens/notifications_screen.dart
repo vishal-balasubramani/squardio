@@ -6,7 +6,13 @@ import '../models/user_model.dart';
 import 'team_details_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+  final VoidCallback? onNotificationHandled;
+
+  const NotificationsScreen({
+    super.key,
+    this.onNotificationHandled,
+  });
+
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -102,9 +108,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       );
-      _loadNotifications();
+      await _loadNotifications();
+
+      // Notify parent to refresh badge count
+      widget.onNotificationHandled?.call();
     }
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -365,26 +375,58 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Row(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
-                                  Icons.group_add_rounded,
-                                  size: 14,
-                                  color: Color(0xFF6366F1),
-                                ),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    'wants to join "$teamName"',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.grey[600],
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.group_add_rounded,
+                                      size: 14,
+                                      color: Color(0xFF6366F1),
                                     ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        'wants to join "$teamName"',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: Colors.grey[600],
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
+                                // Hackathon Name
+                                if (request['teams']['hackathon_name'] != null &&
+                                    (request['teams']['hackathon_name'] as String).isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.emoji_events,
+                                        size: 12,
+                                        color: Colors.grey[500],
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          request['teams']['hackathon_name'],
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: Colors.grey[500],
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ],
                             ),
+
                             if (user.skillsList.isNotEmpty) ...[
                               const SizedBox(height: 6),
                               Wrap(
@@ -597,6 +639,32 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                           ),
                         ),
                         const SizedBox(height: 4),
+                        // Hackathon Name
+                        if (request['teams']['hackathon_name'] != null &&
+                            (request['teams']['hackathon_name'] as String).isNotEmpty) ...[
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.emoji_events,
+                                size: 11,
+                                color: Colors.grey[500],
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  request['teams']['hackathon_name'],
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.grey[500],
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                        ],
                         Row(
                           children: [
                             Icon(
@@ -614,6 +682,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                             ),
                           ],
                         ),
+
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

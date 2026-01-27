@@ -18,7 +18,7 @@ class _CreateTeamScreenState extends State<CreateTeamScreen>
   final _formKey = GlobalKey<FormState>();
   final SupabaseService _supabaseService = SupabaseService();
   final AuthService _authService = AuthService();
-
+  final TextEditingController hackathonNameController = TextEditingController();
   final TextEditingController teamNameController = TextEditingController();
   final TextEditingController descriptionController = TextEditingController();
   final TextEditingController teamSizeController = TextEditingController();
@@ -61,6 +61,7 @@ class _CreateTeamScreenState extends State<CreateTeamScreen>
     teamSizeController.dispose();
     lookingForController.dispose();
     _animationController.dispose();
+    hackathonNameController.dispose();
     super.dispose();
   }
 
@@ -230,6 +231,24 @@ class _CreateTeamScreenState extends State<CreateTeamScreen>
                           prefixIcon: Icons.edit_note_rounded,
                           maxLines: 4,
                         ),
+                        const SizedBox(height: 24),
+
+// Hackathon Name
+                        _buildSectionLabel('Hackathon Name', Icons.emoji_events_outlined),
+                        const SizedBox(height: 8),
+                        _buildTextField(
+                          controller: hackathonNameController,
+                          hintText: 'e.g., Smart India Hackathon 2026',
+                          prefixIcon: Icons.emoji_events,
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Hackathon name is required';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: 24),
 
                         const SizedBox(height: 24),
 
@@ -1253,6 +1272,7 @@ class _CreateTeamScreenState extends State<CreateTeamScreen>
         teamName: teamNameController.text.trim(),
         description: descriptionController.text.trim(),
         leaderId: userId,
+        hackathonName: hackathonNameController.text.trim(),
         neededSkills: neededSkills.join(','),
         maxMembers: maxMembers,
         lookingForMembers: lookingFor,
@@ -1282,6 +1302,7 @@ class _CreateTeamScreenState extends State<CreateTeamScreen>
         // Clear form
         teamNameController.clear();
         descriptionController.clear();
+        hackathonNameController.clear();
         teamSizeController.clear();
         lookingForController.clear();
         setState(() {

@@ -312,6 +312,62 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // Hackathon Name
+                            if (widget.team.hackathonName.isNotEmpty) ...[
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          const Color(0xFFFFA500).withOpacity(0.2),
+                                          const Color(0xFFFF8C00).withOpacity(0.2),
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Icon(
+                                      Icons.emoji_events,
+                                      color: Colors.orange,
+                                      size: 20,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'HACKATHON',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.grey[600],
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          widget.team.hackathonName,
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF1F2937),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 20),
+                              Divider(color: Colors.grey[200]),
+                              const SizedBox(height: 20),
+                            ],
+
+                            // Description
                             // Description
                             if (widget.team.description != null) ...[
                               Row(
@@ -336,13 +392,28 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen>
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
-                                    child: Text(
-                                      widget.team.description!,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        height: 1.5,
-                                        color: Color(0xFF1F2937),
-                                      ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'DESCRIPTION',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.grey[600],
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          widget.team.description!,
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            height: 1.5,
+                                            color: Color(0xFF1F2937),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
@@ -351,6 +422,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen>
                               Divider(color: Colors.grey[200]),
                               const SizedBox(height: 20),
                             ],
+
 
                             // NEW COMPACT LAYOUT - Members and Status in Row
                             Row(

@@ -478,6 +478,7 @@ class SupabaseService {
     required String description,
     required String leaderId,
     required String neededSkills,
+    required String hackathonName,
     required int maxMembers,
     required int lookingForMembers,
     String? teamLogo,
@@ -485,14 +486,17 @@ class SupabaseService {
   }) async {
     try {
       print('🔵 Creating team: $teamName');
+      print('🏆 Hackathon: $hackathonName');
       print('📊 Max: $maxMembers, Looking for: $lookingForMembers');
       print('👥 Existing members: ${existingMemberIds?.length ?? 0}');
 
       // Insert team
       final response = await _supabase.from('teams').insert({
+
         'team_name': teamName,
         'description': description,
         'leader_id': leaderId,
+        'hackathon_name': hackathonName,
         'needed_skills': neededSkills,
         'max_members': maxMembers,
         'looking_for_members': lookingForMembers,

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import 'profile_setup_screen.dart';
-import 'onboarding_screen.dart';
+import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -108,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       } else {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const OnboardingScreen()),
+          MaterialPageRoute(builder: (context) => const HomeScreen()),
         );
       }
     } else {
@@ -149,7 +149,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Floating animated logo
+                      // Floating animated logo with IMAGE
                       AnimatedBuilder(
                         animation: _floatAnimation,
                         builder: (context, child) {
@@ -161,11 +161,16 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                         child: ScaleTransition(
                           scale: _scaleAnimation,
                           child: Container(
-                            padding: const EdgeInsets.all(32),
+                            width: 200,
+                            height: 200,
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.15),
                               shape: BoxShape.circle,
                               boxShadow: [
+                                BoxShadow(
+                                  color: Colors.white.withOpacity(0.3),
+                                  blurRadius: 40,
+                                  spreadRadius: 10,
+                                ),
                                 BoxShadow(
                                   color: Colors.black.withOpacity(0.2),
                                   blurRadius: 30,
@@ -174,15 +179,36 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                               ],
                             ),
                             child: Container(
-                              padding: const EdgeInsets.all(24),
+                              padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
                                 shape: BoxShape.circle,
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Colors.white,
+                                    Colors.white.withOpacity(0.95),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
                               ),
-                              child: const Icon(
-                                Icons.people_alt_rounded,
-                                size: 100,
-                                color: Colors.white,
+                              child: ClipOval(
+                                child: Image.asset(
+                                  'assets/images/squad_logo.jpg',
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withOpacity(0.15),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.people_alt_rounded,
+                                        size: 100,
+                                        color: Colors.white,
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
                             ),
                           ),

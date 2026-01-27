@@ -6,7 +6,6 @@ import '../services/supabase_service.dart';
 import '../services/auth_service.dart';
 import '../utils/constants.dart';
 import 'home_screen.dart';
-import 'onboarding_screen.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   final String email;
